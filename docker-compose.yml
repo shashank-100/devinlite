@@ -1,0 +1,27 @@
+# Deploys the ForgeAgent service alongside an OpenTelemetry collector.
+# The agent exports traces to the collector over OTLP/HTTP when FORGE_OTEL_ENABLED=true.
+services:
+  forgeagent:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      FORGE_LLM: "${FORGE_LLM:-scripted}"
+      FORGE_MODEL: "${FORGE_MODEL:-anthropic/claude-sonnet-4-6}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      FORGE_OTEL_ENABLED: "true"
+      FORGE_OTEL_ENDPOINT: "http://otel-collector:4318"
+      FORGE_LOG_JSON: "true"
+    volumes:
+      - ./workspaces:/app/workspaces
+      - ./runs:/app/runs
+    depends_on:
+      - otel-collector
+
+  otel-collector:
+    image: otel/opentelemetry-collector:latest
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./docs/otel-collector.yaml:/etc/otel-collector.yaml:ro
+    ports:
+      - "4318:4318"  # OTLP HTTP

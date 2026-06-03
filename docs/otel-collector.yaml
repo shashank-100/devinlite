@@ -1,0 +1,21 @@
+# Minimal OpenTelemetry Collector config for local development.
+# Receives OTLP traces from the agent and logs them to the collector's stdout.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+
+exporters:
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]
