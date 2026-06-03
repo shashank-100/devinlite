@@ -74,7 +74,7 @@ class AgentLoop:
                         calls=self.state.tool_call_count,
                     )
                 self._on_persist(self.state)
-                if self.context.maybe_compact(self.state):
+                if await self.context.maybe_compact(self.state):
                     self.log.info("loop.compacted", calls=self.state.tool_call_count)
             else:
                 if resp.text:
