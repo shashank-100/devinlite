@@ -35,6 +35,9 @@ from forgeagent.models.results import (
     ResearchResult,
 )
 from forgeagent.observability.logging import bind_contextvars, get_logger, unbind_contextvars
+from forgeagent.observability.metrics import METRICS
+from forgeagent.resilience.ratelimit import LimiterRegistry
+from forgeagent.resilience.retry import make_tool_retry_runner
 from forgeagent.tools.base import ToolContext
 from forgeagent.tools.executor import ToolExecutor
 from forgeagent.tools.registry import ToolRegistry
@@ -65,6 +68,7 @@ class Orchestrator:
         max_iters: int = 60,
         subagent_max_iters: int = 40,
         on_persist: Callable[[ExecutionState], None] | None = None,
+        limiters: LimiterRegistry | None = None,
     ) -> None:
         self.llm = llm
         self.registry = registry
@@ -74,6 +78,9 @@ class Orchestrator:
         self.max_iters = max_iters
         self.subagent_max_iters = subagent_max_iters
         self._on_persist = on_persist
+        self._limiters = limiters
+        self._limiter_provider = limiters.for_class if limiters else None
+        self._tool_retry = make_tool_retry_runner()
         self._planner = Planner(llm)
         self._runners = {
             "research": ResearchSubagent(),
@@ -104,6 +111,8 @@ class Orchestrator:
                 budget=self.budget,
                 summarizer=self.summarizer,
                 max_iters=self.subagent_max_iters,
+                retry_runner=self._tool_retry,
+                limiter_provider=self._limiter_provider,
             )
 
             # The orchestrator's spawn capability: a dispatch over isolated runners that
@@ -116,13 +125,18 @@ class Orchestrator:
                         code="orchestration.unknown_role",
                         context={"role": role},
                     )
+                METRICS.incr("subagents_spawned")
                 sub = await runner.run(instruction=instruction, inputs=inputs, shared=shared)
                 self._subagent_tool_calls += sub.state.tool_call_count
                 self._record(role, sub.result, state)
                 return sub.result
 
             scoped = self.registry.scoped(ORCHESTRATOR_NAMESPACES)
-            executor = ToolExecutor(scoped)
+            executor = ToolExecutor(
+                scoped,
+                retry_runner=self._tool_retry,
+                limiter_provider=self._limiter_provider,
+            )
             context = ContextManager(
                 system_prompt=ORCHESTRATOR_SYSTEM,
                 budget=self.budget.clone(),

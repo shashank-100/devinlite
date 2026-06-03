@@ -58,6 +58,9 @@ class SharedServices:
     budget: TokenBudget
     summarizer: LLMClient | None = None
     max_iters: int = 40
+    #: Optional resilience injections shared with subagents' executors.
+    retry_runner: Any | None = None
+    limiter_provider: Any | None = None
 
 
 @dataclass
@@ -106,7 +109,11 @@ class SubagentRunner:
 
             # --- scoped registry view (cannot see out-of-role tools) ---
             scoped = shared.registry.scoped(self.allowed_namespaces, deny=self.deny)
-            executor = ToolExecutor(scoped)
+            executor = ToolExecutor(
+                scoped,
+                retry_runner=shared.retry_runner,
+                limiter_provider=shared.limiter_provider,
+            )
 
             # --- isolated context manager with an independent budget ---
             context = ContextManager(

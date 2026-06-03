@@ -15,6 +15,8 @@ from fastapi import FastAPI
 from forgeagent import __version__
 from forgeagent.config import Settings, get_settings
 from forgeagent.observability.logging import configure_logging, get_logger
+from forgeagent.observability.tracing import configure_tracing
+from forgeagent.tools.registry import ToolRegistry
 
 from .routes import build_router
 
@@ -25,11 +27,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     settings: Settings = app.state.settings
     configure_logging(json_logs=settings.log_json, level=settings.log_level)
+    configure_tracing(enabled=settings.otel_enabled, endpoint=settings.otel_endpoint)
     log = get_logger("forgeagent.api")
-    log.info("startup", version=__version__, llm=settings.llm, model=settings.model)
 
-    # Tracing and the tool registry are attached in later phases; the hook exists now
-    # so wiring them is additive rather than structural.
+    registry = ToolRegistry()
+    count = registry.discover()
+    app.state.registry = registry
+    app.state.tasks = {}
+    log.info(
+        "startup",
+        version=__version__,
+        llm=settings.llm,
+        model=settings.model,
+        tools=count,
+        namespaces=sorted(registry.namespaces()),
+    )
+
     yield
 
     log.info("shutdown")

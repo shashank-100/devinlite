@@ -40,6 +40,7 @@ from pydantic import BaseModel
 from forgeagent.agent.state import ExecutionState, ToolHistoryEntry
 from forgeagent.errors import ContextOverflowError
 from forgeagent.llm.base import LLMClient, Message, ToolCall, ToolResultBlock
+from forgeagent.observability.metrics import METRICS
 
 
 class TokenCounter(Protocol):
@@ -246,6 +247,7 @@ class ContextManager:
 
         await self._fold_into_summary(state, compactible)
         self.compactions += 1
+        METRICS.incr("context_compactions")
 
         # If we are still above the *usable* (hard) ceiling, escalate.
         if self.estimate_tokens(state) > self.budget.usable:

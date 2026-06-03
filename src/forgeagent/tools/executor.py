@@ -23,6 +23,8 @@ from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
 from forgeagent.errors import AgentError, ToolError, ValidationError
+from forgeagent.observability.metrics import METRICS
+from forgeagent.observability.tracing import tool_span
 
 from .base import Tool, ToolContext
 from .registry import ScopedRegistry, ToolRegistry
@@ -121,9 +123,14 @@ class ToolExecutor:
                     return await tool.run(inp, ctx)
 
             retryable = _default_retryable(tool_cls)
-            output_model = await self._retry(_run, retryable)
+            with tool_span(
+                tool=qualified_name, namespace=tool_cls.namespace, task_id=ctx.task_id
+            ):
+                output_model = await self._retry(_run, retryable)
             output = self._validate_output(tool_cls, output_model)
             duration = (time.perf_counter() - start) * 1000
+            METRICS.incr("tool_calls")
+            METRICS.incr(f"tool_calls.{tool_cls.namespace}")
             log.info("tool.ok", duration_ms=round(duration, 2))
             return ToolResult(
                 tool=qualified_name,
@@ -133,6 +140,7 @@ class ToolExecutor:
             )
         except AgentError as exc:
             duration = (time.perf_counter() - start) * 1000
+            METRICS.incr("tool_errors")
             log.warning("tool.error", code=exc.code, message=exc.message)
             return ToolResult(
                 tool=qualified_name,
