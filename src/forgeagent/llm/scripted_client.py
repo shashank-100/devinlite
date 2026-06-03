@@ -42,9 +42,14 @@ class ScriptedTurn:
 
 
 def call(name: str, _id: str | None = None, **kwargs: object) -> ToolCall:
-    """Concise helper for building a ToolCall in a script."""
+    """Concise helper for building a ToolCall in a script.
 
-    return ToolCall(id=_id or f"call_{name}_{abs(hash(frozenset(kwargs.items()))) % 10_000}", name=name, input=dict(kwargs))
+    The generated id is derived from a stable repr of the args (which may contain nested
+    dicts), so it is deterministic without requiring the args to be hashable.
+    """
+
+    suffix = abs(hash(repr(sorted(kwargs.items())))) % 100_000
+    return ToolCall(id=_id or f"call_{name}_{suffix}", name=name, input=dict(kwargs))
 
 
 def turn(*tool_calls: ToolCall, text: str | None = None) -> ScriptedTurn:
