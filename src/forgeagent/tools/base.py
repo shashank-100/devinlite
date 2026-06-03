@@ -105,15 +105,17 @@ def tool(
     side_effecting: bool = True,
     cost_hint: int = 1,
     dependency_class: str = "",
-) -> Callable[[Callable[[BaseModel, ToolContext], Awaitable[BaseModel]]], type[Tool]]:
+) -> Callable[[Callable[[Any, ToolContext], Awaitable[Any]]], type[Tool]]:
     """Decorator turning an ``async def(inp, ctx)`` into a :class:`Tool` subclass.
 
     The returned class is what gets registered, so function-based and class-based tools
-    are indistinguishable to the registry and executor.
+    are indistinguishable to the registry and executor. ``fn``'s input is typed ``Any``
+    so tools can annotate their concrete ``Input`` subclass without a contravariance
+    complaint — the executor still validates against the declared ``Input`` model.
     """
 
     def decorator(
-        fn: Callable[[BaseModel, ToolContext], Awaitable[BaseModel]],
+        fn: Callable[[Any, ToolContext], Awaitable[Any]],
     ) -> type[Tool]:
         ns, nm, desc = namespace, name, description
         in_model, out_model = Input, Output
