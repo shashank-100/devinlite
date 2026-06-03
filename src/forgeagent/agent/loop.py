@@ -51,6 +51,8 @@ class AgentLoop:
         self.max_iters = max_iters
         self._on_persist = on_persist or (lambda _s: None)
         self.log = tool_ctx.logger.bind(role=state.role, task_id=state.task_id)
+        # Expose live state to planning/memory tools that operate on it.
+        self.tool_ctx.extras["state"] = state
 
     async def run(self) -> ExecutionState:
         """Run until the model finishes, the plan completes, or the budget is hit."""

@@ -9,10 +9,20 @@ from forgeagent.tools.base import ALLOWED_NAMESPACES, Tool, ToolInput, ToolOutpu
 from forgeagent.tools.registry import ToolRegistry
 
 
-def test_discovery_registers_tools(registry: ToolRegistry) -> None:
-    # Phase 1 ships filesystem + repository; the catalog only grows from here.
-    assert len(registry) >= 20
-    assert {"filesystem", "repository"} <= registry.namespaces()
+def test_catalog_meets_assignment_thresholds(registry: ToolRegistry) -> None:
+    # The assignment requires 50+ tools across 4+ namespaces.
+    assert len(registry) >= 50, f"expected >=50 tools, found {len(registry)}"
+    assert len(registry.namespaces()) >= 4
+    expected = {
+        "filesystem",
+        "repository",
+        "terminal",
+        "research",
+        "planning",
+        "memory",
+        "orchestration",
+    }
+    assert expected <= registry.namespaces()
 
 
 def test_all_qualified_names_unique(registry: ToolRegistry) -> None:
